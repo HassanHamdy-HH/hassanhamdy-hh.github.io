@@ -1,6 +1,6 @@
 // ميديكا — يحفظ ملفات التطبيق ليفتح بسرعة وبدون إنترنت.
 // غيّر رقم الإصدار عند كل تحديث للملفات علشان الأجهزة تاخد النسخة الجديدة.
-const VERSION = 'medica-v5';
+const VERSION = 'medica-v6';
 const SHELL = ['./', './index.html', './config.js', './policies.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/favicon.svg'];
 const STATIC_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'www.gstatic.com'];
 
@@ -19,14 +19,15 @@ self.addEventListener('fetch', e => {
 
   // صفحات التطبيق: من الشبكة أولًا (علشان التحديثات توصل)، ومن المحفوظ لو مفيش نت
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then(res => { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); return res; })
+    // no-cache: يسأل السيرفر كل مرة بدل نسخة المتصفح القديمة (GitHub Pages بيخليها ١٠ دقايق)
+    e.respondWith(fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(res => { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); return res; })
       .catch(() => caches.match(req).then(r => r || caches.match('./index.html'))));
     return;
   }
 
   // ملف الربط config.js: من الشبكة أولًا علشان أي تعديل فيه يوصل فورًا
   if (url.origin === location.origin && url.pathname.endsWith('/config.js')) {
-    e.respondWith(fetch(req).then(res => { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); return res; }).catch(() => caches.match(req)));
+    e.respondWith(fetch(req.url, { cache: 'no-cache' }).then(res => { const copy = res.clone(); caches.open(VERSION).then(c => c.put(req, copy)); return res; }).catch(() => caches.match(req)));
     return;
   }
 

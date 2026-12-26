@@ -1375,7 +1375,7 @@ document.addEventListener('submit', async e => {
     try {
       await A.api.signIn(email, pw);
       A.user = A.api.user();
-      if (!(await A.api.isAdmin())) { await A.api.signOut(); return loginScreen('هذا الحساب ليس له صلاحية الإدارة.'); }
+      if (!(await A.api.isAdmin())) { const uid = A.user?.uid || ''; await A.api.signOut(); return loginScreen('هذا الحساب ليس له صلاحية الإدارة. رقم الحساب: ' + uid); }
       start();
     } catch (x) {
       if (String(x?.message || '').startsWith('admin-check')) {
