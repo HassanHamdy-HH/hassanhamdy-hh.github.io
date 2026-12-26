@@ -1089,7 +1089,8 @@ function demoApi() {
     // الإدارة
     async ensureSettings() { return wait(); },
     async saveSettings(st) { requireAdmin(); db.settings = { ...db.settings, ...clone(st) }; save(); return wait(); },
-    async listOrders() { requireAdmin(); return wait(clone(Object.values(db.orders)).sort((a, b) => b.createdAt - a.createdAt)); },
+    // نقرأ آخر نسخة محفوظة علشان طلبات تاب المتجر تظهر في لوحة الإدارة التجريبية
+    async listOrders() { requireAdmin(); try { const d = JSON.parse(localStorage.getItem(DEMO_KEY) || 'null'); if (d && d.orders) db.orders = d.orders; } catch {} return wait(clone(Object.values(db.orders)).sort((a, b) => b.createdAt - a.createdAt)); },
     async getReceipt(id) { requireAdmin(); return wait(db.receipts[id] === true ? null : (db.receipts[id] || null)); },
     async getLicense(uid) { requireAdmin(); return wait(db.licenses[uid] || null); },
     async setOrderStatus(o, status) {
