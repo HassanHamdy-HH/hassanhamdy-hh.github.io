@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.medica.store",
+      "sha256_cert_fingerprints": [
+        "ضع هنا البصمة SHA-256 اللي PWABuilder هيديهالك"
+      ]
+    }
+  }
+]
