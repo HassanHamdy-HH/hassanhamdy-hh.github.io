@@ -529,6 +529,9 @@ const sortProducts = list => list.sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0) |
 // ============================================================
 //  Firebase
 // ============================================================
+// تنظيف الإيميل: يشيل المسافات وعلامات الاتجاه المخفية اللي بتتكتب أحيانًا في الصفحات العربي
+const cleanEmail = e => String(e || '').replace(/[\s\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').toLowerCase();
+
 async function firebaseApi() {
   const base = `https://www.gstatic.com/firebasejs/${SDK}/`;
   const [{ initializeApp }, A, F] = await Promise.all([
@@ -554,16 +557,16 @@ async function firebaseApi() {
     live: true,
     user: me,
     onAuth(cb) { A.onAuthStateChanged(auth, u => { user = u; cb(me()); }); },
-    async signIn(email, pw) { await A.signInWithEmailAndPassword(auth, email.trim(), pw); },
+    async signIn(email, pw) { await A.signInWithEmailAndPassword(auth, cleanEmail(email), pw); },
     async signOut() { await A.signOut(auth); },
-    async resetPassword(email) { await A.sendPasswordResetEmail(auth, email.trim()); },
+    async resetPassword(email) { await A.sendPasswordResetEmail(auth, cleanEmail(email)); },
     async signUpClinic(d, license) {
-      const cred = await A.createUserWithEmailAndPassword(auth, d.email.trim(), d.password);
+      const cred = await A.createUserWithEmailAndPassword(auth, cleanEmail(d.email), d.password);
       const uid = cred.user.uid;
       const b = writeBatch(db);
       b.set(doc(db, 'clinics', uid), {
         clinicName: d.clinicName, doctorName: d.doctorName, syndicateNo: d.syndicateNo, phone: d.phone,
-        email: d.email.trim(), governorate: d.governorate, address: d.address, taxNo: d.taxNo,
+        email: cleanEmail(d.email), governorate: d.governorate, address: d.address, taxNo: d.taxNo,
         hasLicense: !!license, status: 'pending', creditLimit: 0, termsDays: 0, used: 0, oldestDue: null,
         lastOrder: '', createdAt: serverTimestamp()
       });
