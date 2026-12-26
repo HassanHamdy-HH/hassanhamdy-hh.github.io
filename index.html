@@ -812,9 +812,20 @@ async function firebaseApi() {
       const r = await getDocs(query(collection(db, 'orders'), where('clinicId', '==', user.uid)));
       return r.docs.map(norm).sort((a, b) => b.createdAt - a.createdAt);
     },
+    // التحقق من صلاحية الإدارة: ننتظر تجهيز توكن الدخول، ونعيد المحاولة مرتين لو Firestore لسه ما استلمش الدخول
     async isAdmin() {
-      if (!user) return false;
-      try { return (await getDoc(doc(db, 'admins', user.uid))).exists(); } catch { return false; }
+      const u = user || auth.currentUser;
+      if (!u) return false;
+      let lastErr = null;
+      for (let i = 0; i < 3; i++) {
+        try {
+          await u.getIdToken();
+          const snap = await (F.getDocFromServer || getDoc)(doc(db, 'admins', u.uid));
+          return snap.exists();
+        } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 900 * (i + 1))); }
+      }
+      console.error('isAdmin', lastErr);
+      throw new Error('admin-check: ' + (lastErr?.code || lastErr?.message || 'unknown'));
     },
 
     // order: حقول الطلب المحسوبة من quote() · extra: { receipt, clinic }
@@ -1209,7 +1220,7 @@ async function loadAccount() {
   S.clinic = null; S.wholesale = null; S.admin = false; S.clinicOrders = null;
   if (!S.user) return;
   try {
-    [S.clinic, S.admin] = await Promise.all([S.api.myClinic(), S.api.isAdmin()]);
+    [S.clinic, S.admin] = await Promise.all([S.api.myClinic(), S.api.isAdmin().catch(() => false)]);
     if (S.clinic?.status === 'approved') {
       const w = await S.api.listWholesale(), pct = S.settings?.clinicMarkupPct;
       S.wholesale = w ? Object.fromEntries(Object.entries(w).map(([k, v]) => [k, markWholesale(v, pct)])) : w;

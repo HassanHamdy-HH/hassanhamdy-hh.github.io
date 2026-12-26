@@ -593,9 +593,20 @@ async function firebaseApi() {
       const r = await getDocs(query(collection(db, 'orders'), where('clinicId', '==', user.uid)));
       return r.docs.map(norm).sort((a, b) => b.createdAt - a.createdAt);
     },
+    // التحقق من صلاحية الإدارة: ننتظر تجهيز توكن الدخول، ونعيد المحاولة مرتين لو Firestore لسه ما استلمش الدخول
     async isAdmin() {
-      if (!user) return false;
-      try { return (await getDoc(doc(db, 'admins', user.uid))).exists(); } catch { return false; }
+      const u = user || auth.currentUser;
+      if (!u) return false;
+      let lastErr = null;
+      for (let i = 0; i < 3; i++) {
+        try {
+          await u.getIdToken();
+          const snap = await (F.getDocFromServer || getDoc)(doc(db, 'admins', u.uid));
+          return snap.exists();
+        } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 900 * (i + 1))); }
+      }
+      console.error('isAdmin', lastErr);
+      throw new Error('admin-check: ' + (lastErr?.code || lastErr?.message || 'unknown'));
     },
 
     // order: حقول الطلب المحسوبة من quote() · extra: { receipt, clinic }
@@ -906,7 +917,7 @@ async function boot() {
     d.innerHTML = `الوضع التجريبي: البيانات أمثلة ومحفوظة في متصفحك فقط. حساب المدير للتجربة: <b class="ltr">${DEMO_ACCOUNTS.admin.email}</b> / <b class="ltr">${DEMO_ACCOUNTS.admin.password}</b>`;
   }
   A.user = A.api.user();
-  if (A.user && await A.api.isAdmin()) return start();
+  if (A.user) { try { if (await A.api.isAdmin()) return start(); } catch (e) { console.error(e); } }
   loginScreen();
 }
 
@@ -1366,7 +1377,13 @@ document.addEventListener('submit', async e => {
       A.user = A.api.user();
       if (!(await A.api.isAdmin())) { await A.api.signOut(); return loginScreen('هذا الحساب ليس له صلاحية الإدارة.'); }
       start();
-    } catch (x) { err.textContent = errMsg(x); busy(btn, false, 'دخول'); }
+    } catch (x) {
+      if (String(x?.message || '').startsWith('admin-check')) {
+        await A.api.signOut().catch(() => {});
+        return loginScreen('تعذر التحقق من صلاحية الإدارة (' + x.message.replace('admin-check: ', '') + '). جرّب مرة أخرى بعد دقيقة.');
+      }
+      err.textContent = errMsg(x); busy(btn, false, 'دخول');
+    }
   }
   if (f.id === 'f-prod') {
     const err = $('#p-err'); err.textContent = '';
